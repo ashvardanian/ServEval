@@ -323,18 +323,19 @@ pub struct ClientArgs {
     /// Upstream calls per fan-out.
     #[arg(long, env = "SERVEVAL_WIDTH", default_value = "8", value_parser = parse_count_flag)]
     pub width: usize,
-    /// Measured time per configuration, such as 10s or 500ms.
+    /// Measured time per configuration, like 10s or 500ms.
     #[arg(long, env = "SERVEVAL_TIME_LIMIT", default_value = "10s", value_parser = parse_duration_flag)]
     pub time_limit: Duration,
     /// Unmeasured calls before each measured window.
     #[arg(long, env = "SERVEVAL_WARMUP", default_value = "1s", value_parser = parse_duration_flag)]
     pub warmup: Duration,
-    /// Client memory budget, at most the cgroup's.
+    /// Memory budget recorded in each report, refused above this process's cgroup limit, which is the default.
     #[arg(long, env = "SERVEVAL_MEMORY_LIMIT", value_parser = parse_size_flag)]
     pub memory_limit: Option<u64>,
+    /// Reuse the open connections, or close them and open fresh ones for each configuration.
     #[arg(long, env = "SERVEVAL_BETWEEN_RUNS", value_enum, default_value = "reconnect")]
     pub between_runs: BetweenRuns,
-    /// Directory for `<framework>-<config-hash>.json` reports.
+    /// Directory for JSON reports.
     #[arg(long, env = "SERVEVAL_OUTPUT", default_value = "results")]
     pub output: PathBuf,
 }

@@ -262,11 +262,11 @@ Clients
   --width <N>                           8
       Upstream calls per fan-out.
   --time-limit <DURATION>               10s
-      Measured time per configuration.
+      Measured time per configuration, like 10s or 500ms.
   --warmup <DURATION>                   1s
       Unmeasured calls before each measured window.
-  --memory-limit <SIZE>                 the cgroup's or the host's
-      Client memory budget, refused above the cgroup's limit.
+  --memory-limit <SIZE>                 the cgroup's limit, else all RAM
+      Memory budget recorded in each report, refused above this process's cgroup limit, which is the default.
   --between-runs <POLICY>               reconnect
       keep reuses the open connections across configurations; reconnect closes them and opens fresh ones for each.
   --output <DIR>                        results

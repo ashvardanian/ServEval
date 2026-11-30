@@ -418,9 +418,17 @@ def client_parser(description: str) -> argparse.ArgumentParser:
         parser, "--calls-per-second", None, type=parse_count, help="Scheduled calls per second; unset is closed-loop."
     )
     add_flag(parser, "--width", "8", type=parse_count, help="Upstream calls per fan-out.")
-    add_flag(parser, "--time-limit", "10s", type=parse_duration, help="Measured time per configuration.")
+    add_flag(
+        parser, "--time-limit", "10s", type=parse_duration, help="Measured time per configuration, like 10s or 500ms."
+    )
     add_flag(parser, "--warmup", "1s", type=parse_duration, help="Unmeasured calls before each measured window.")
-    add_flag(parser, "--memory-limit", None, type=parse_size, help="Client memory budget, at most the cgroup's.")
+    add_flag(
+        parser,
+        "--memory-limit",
+        None,
+        type=parse_size,
+        help="Memory budget recorded in each report, refused above this process's cgroup limit, which is the default.",
+    )
     add_flag(
         parser,
         "--between-runs",
@@ -428,7 +436,7 @@ def client_parser(description: str) -> argparse.ArgumentParser:
         type=choice("keep", "reconnect"),
         help="Reuse the open connections, or close them and open fresh ones for each configuration.",
     )
-    add_flag(parser, "--output", "results", help="Directory for <framework>-<config-hash>.json reports.")
+    add_flag(parser, "--output", "results", help="Directory for JSON reports.")
     return parser
 
 
