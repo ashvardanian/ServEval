@@ -2,7 +2,6 @@
 /.cargo/config.toml
 /results/
 /plots/
-/.venv*/
 /.ruff_cache/
 /LOG.md
 data/*
@@ -11,3 +10,8 @@ __pycache__/
 *.pyc
 *.tmp
 .DS_Store
+
+.claude/
+/.venv*/
+CMakeUserPresets.json
+/build*/

@@ -199,15 +199,51 @@ def cell(value) -> str:
     return f"{value:,}" if isinstance(value, int) else str(value)
 
 
-def series(report: dict) -> str:
+def series(report: dict) -> tuple:
+    """The parts that tell `plot`'s lines apart: the stack and its settings, cores per interface and body size."""
     config = report["config"]
-    parts = [config["framework"], config["client"], config["language"], config["variant"], config["parsing"]]
-    parts += [config["security"], config["phase"]]
-    if config.get("server_cores_per_network_interface") is not None:
-        parts.append(f"{config['server_cores_per_network_interface']} cores per interface")
-    if config["workload"] in ("context", "download"):
-        parts.append(f"{config['body_bytes']:,} B")
+    body = config["body_bytes"] if config["workload"] in ("context", "download") else None
+    return (
+        config["framework"],
+        config["client"],
+        config["language"],
+        config["variant"],
+        config["parsing"],
+        config["security"],
+        config["phase"],
+        config.get("server_cores_per_network_interface"),
+        body,
+    )
+
+
+def label(framework, client, language, variant, parsing, security, phase, cores, body) -> str:
+    parts = [framework, client, language, variant, parsing, security, phase]
+    if cores is not None:
+        parts.append(f"{cores} cores per interface")
+    if body is not None:
+        parts.append(f"{body:,} B")
     return " · ".join(parts)
+
+
+def duration(report, *names):
+    """A duration a report records under one of `names`, in its config or an older schema's workload."""
+    sources = (report.get("config") or {}, report.get("workload") or {})
+    value = next((source[name] for source in sources for name in names if source.get(name)), None)
+    if isinstance(value, dict):
+        milliseconds = value["secs"] * 1000 + value["nanos"] // 1_000_000
+        seconds, remainder = divmod(milliseconds, 1000)
+        return f"{milliseconds}ms" if remainder else f"{seconds}s"
+    return value
+
+
+def time_limit(report):
+    """The run's time limit, or None when its report records none."""
+    return duration(report, "time_limit", "duration")
+
+
+def warmup(report):
+    """The run's warmup, or None when its report records none."""
+    return duration(report, "warmup")
 
 
 def read_card(path: Path) -> list[tuple[int, dict[str, int]]]:
@@ -443,26 +479,26 @@ def plot(reports: list[dict], output: Path) -> None:
             selected = [r for r in reports if r["config"]["workload"] == workload and test_of(r) == test]
             if not selected:
                 continue
-            lines: dict[str, list[dict]] = {}
+            lines: dict[tuple, list[dict]] = {}
             for report in sorted(selected, key=lambda report: report["config"]["connections"]):
                 lines.setdefault(series(report), []).append(report)
-            for name, label, value in METRICS:
+            for name, ylabel, value in METRICS:
                 figure, axis = plt.subplots(figsize=(16, 9.2))
-                for index, (title, points) in enumerate(lines.items()):
+                for index, (key, points) in enumerate(lines.items()):
                     axis.plot(
                         [report["config"]["connections"] for report in points],
                         [value(report) for report in points],
                         marker=MARKERS[index % len(MARKERS)],
                         color=THEME["ink"],
                         alpha=0.5 + 0.5 * (points[0]["config"]["framework"] == "ucall"),
-                        label=title,
+                        label=label(*key),
                     )
                 axis.set_xscale("log")
                 axis.set_yscale("log")
                 title = f"{workload.capitalize()} calls, {test} test\n{selected[0]['machine']['cpu_model']}"
                 axis.set_title(title, loc="left")
                 axis.set_xlabel("Connections")
-                axis.set_ylabel(label)
+                axis.set_ylabel(ylabel)
                 axis.grid(alpha=0.2)
                 axis.legend(loc="best", frameon=False)
                 figure.savefig(output / f"{test}-{workload}-{name}.svg", format="svg", bbox_inches="tight")
@@ -529,18 +565,29 @@ def stack(report: dict, clients_vary: bool = False) -> str:
     return f"{name} server, {config['client']} client" if clients_vary else name
 
 
-def series_of(rows: list[dict]):
-    """A labeller of `rows` by stack, adding each of SERIES_FIELDS that differs between them."""
-    varying = [field for field in SERIES_FIELDS if len({row["config"].get(field) for row in rows}) > 1]
-    frameworks = {}
-    for row in rows:
-        frameworks.setdefault(row["config"]["framework"], set()).add(row["config"]["client"])
-    clients_vary = any(len(clients) > 1 for clients in frameworks.values())
+def figure_series(report: dict) -> tuple:
+    """The parts that tell a figure's series apart: framework, client, language and each of SERIES_FIELDS."""
+    config = report["config"]
+    return (config["framework"], config["client"], config["language"], *(config.get(field) for field in SERIES_FIELDS))
 
-    def label(report: dict) -> str:
-        parts = [stack(report, clients_vary)]
-        for field in varying:
-            value = report["config"].get(field)
+
+def series_of(rows: list[dict]):
+    """A labeller of the `figure_series` of `rows` by stack, naming the client or language only where a framework ran
+    with several, and each of SERIES_FIELDS that differs between them."""
+    keys = {figure_series(row) for row in rows}
+    varying = [index for index in range(len(SERIES_FIELDS)) if len({key[3 + index] for key in keys}) > 1]
+    clients, languages = {}, {}
+    for framework, client, language, *_ in keys:
+        clients.setdefault(framework, set()).add(client)
+        languages.setdefault(framework, set()).add(language)
+    clients_vary = any(len(named) > 1 for named in clients.values())
+
+    def label(key: tuple) -> str:
+        framework, client, language, *fields = key
+        name = f"{framework} {language}" if framework == "ucall" or len(languages[framework]) > 1 else framework
+        parts = [f"{name} server, {client} client" if clients_vary else name]
+        for index in varying:
+            field, value = SERIES_FIELDS[index], fields[index]
             parts.append(f"{value} in flight" if field == "calls_in_flight_per_connection" else str(value))
         return " · ".join(parts)
 
@@ -593,31 +640,6 @@ def spell_bytes(count: int) -> str:
         if count >= size and count % size == 0:
             return f"{count // size:,} {unit}"
     return f"{count:,} B"
-
-
-def duration(report, *names):
-    """A duration a report records under one of `names`, in its config or an older schema's workload."""
-    sources = (report.get("config") or {}, report.get("workload") or {})
-    value = next((source[name] for source in sources for name in names if source.get(name)), None)
-    if isinstance(value, dict):
-        milliseconds = value["secs"] * 1000 + value["nanos"] // 1_000_000
-        seconds, remainder = divmod(milliseconds, 1000)
-        return f"{milliseconds}ms" if remainder else f"{seconds}s"
-    return value
-
-
-def time_limit(report):
-    """The run's time limit, or None when its report records none."""
-    return duration(report, "time_limit", "duration")
-
-
-def warmup(report):
-    """The run's warmup, or None when its report records none."""
-    return duration(report, "warmup")
-
-
-def timing(report: dict) -> tuple:
-    return time_limit(report), warmup(report)
 
 
 def split(rows: list[dict], key) -> dict:
@@ -706,7 +728,7 @@ def write_sidecar(svg: Path, chart: Chart, machine_name: str | None) -> None:
         lines += ["", "## Rows Left Out", "", "| Series | Connections | Reason | Row |", "| :-- | --: | :-- | :-- |"]
         for row in chart.left_out():
             connections = cell(row["config"].get("connections"))
-            lines.append(f"| {label(row)} | {connections} | {status(row)} | `{row.get('source')}` |")
+            lines.append(f"| {label(figure_series(row))} | {connections} | {status(row)} | `{row.get('source')}` |")
     svg.with_suffix(".md").write_text("\n".join(lines) + "\n")
 
 
@@ -715,37 +737,33 @@ def machine_title(rows: list[dict], machine_name: str | None) -> str:
     return machine_name or machine.get("cpu_name") or machine.get("cpu_model") or ""
 
 
-def emphasis(series: str) -> float:
+def emphasis(report: dict) -> float:
     """UCall's series drawn opaque, every other stack's half transparent, as `plot` draws them."""
-    return 1.0 if series.startswith("ucall") else 0.55
+    return 1.0 if report["config"]["framework"] == "ucall" else 0.55
 
 
 def draw_lines(axis, chart: Chart, x, value, label, suffix: str = "") -> None:
-    """One line per series over `x`, every point recorded in `chart.drawn` with `suffix` after its series."""
-    lines = split(chart.measured(), lambda row: (label(row),))
-    for index, ((series,), points) in enumerate(lines.items()):
+    """One line per `figure_series` over `x`, named by `label`, every point recorded in `chart.drawn` with `suffix`
+    after its name."""
+    lines = split(chart.measured(), figure_series)
+    for index, (key, points) in enumerate(sorted(lines.items(), key=lambda item: label(item[0]))):
         points = sorted((x(row), value(row), row) for row in points if value(row) is not None and x(row) is not None)
         if not points:
             continue
-        chart.drawn += [(series + suffix, px, py, row) for px, py, row in points]
+        name, alpha = label(key), emphasis(points[0][2])
+        chart.drawn += [(name + suffix, px, py, row) for px, py, row in points]
         axis.plot(
             [px for px, _, _ in points],
             [py for _, py, _ in points],
             marker=MARKERS[index % len(MARKERS)],
             linestyle=LINE_STYLES[index // len(MARKERS) % len(LINE_STYLES)],
             color=THEME["ink"],
-            alpha=emphasis(series),
-            label=series,
+            alpha=alpha,
+            label=name,
         )
         # Every line named at its last point too, since the lines share one ink.
         axis.annotate(
-            series,
-            points[-1][:2],
-            xytext=(6, 0),
-            textcoords="offset points",
-            va="center",
-            fontsize=9,
-            alpha=emphasis(series),
+            name, points[-1][:2], xytext=(6, 0), textcoords="offset points", va="center", fontsize=9, alpha=alpha
         )
 
 
@@ -756,10 +774,10 @@ def power_of_two_axis(axis, values) -> None:
     axis.minorticks_off()
 
 
-def draw_bars(axis, chart: Chart, categories, groups, cell_of, horizontal=False, logarithmic=False) -> None:
+def draw_bars(axis, chart: Chart, categories, groups, cell_of, horizontal=False, logarithmic=False, name=str) -> None:
     """Grouped bars: one group of bars per category, one bar per group, from `cell_of(category, group)` returning
     (value, row) for a measured row, (None, row) for one left out, labelled in its slot, or (None, None). A
-    `logarithmic` axis suits bars of stacks whose values differ by orders of magnitude."""
+    `logarithmic` axis suits bars of stacks whose values differ by orders of magnitude; `name` spells a category."""
     width = 0.8 / max(len(groups), 1)
     cells = {(category, group): cell_of(category, group) for category in categories for group in groups}
     values = [value for value, _ in cells.values() if value]
@@ -784,10 +802,10 @@ def draw_bars(axis, chart: Chart, categories, groups, cell_of, horizontal=False,
         )
         for offset, category, (value, row) in zip(offsets, categories, slots):
             if value is not None:
-                chart.drawn.append((f"{category} · {group}", group, value, row))
+                chart.drawn.append((f"{name(category)} · {group}", group, value, row))
             if row is None:
                 continue
-            text = cell(value) if value is not None else (status(row) or "not recorded").partition(":")[0]
+            text = cell(value) if value is not None else (status(row) or "unrecorded").partition(":")[0]
             point = (value or floor, offset) if horizontal else (offset, value or floor)
             axis.annotate(
                 text,
@@ -799,15 +817,15 @@ def draw_bars(axis, chart: Chart, categories, groups, cell_of, horizontal=False,
                 ha="left" if horizontal else "center",
                 va="center" if horizontal else "bottom",
             )
-    ticks = range(len(categories))
+    ticks, names = range(len(categories)), [name(category) for category in categories]
     # Head room above the tallest bar for its rotated label: a quarter more, or a decade on a logarithmic axis.
     limits = (floor, top * 10) if logarithmic else (0, top * 1.25)
     if horizontal:
-        axis.set_yticks(ticks, categories)
+        axis.set_yticks(ticks, names)
         axis.set_xscale("log" if logarithmic else "linear")
         axis.set_xlim(*limits)
     else:
-        axis.set_xticks(ticks, categories, rotation=20, ha="right")
+        axis.set_xticks(ticks, names, rotation=20, ha="right")
         axis.set_yscale("log" if logarithmic else "linear")
         axis.set_ylim(*limits)
 
@@ -1066,7 +1084,7 @@ def figure_pairs(plt, rows, output, machine_name) -> list[Path]:
             axis.imshow([[value or 0 for value in line] for line in grid], cmap=colors, vmin=0, vmax=top, aspect="auto")
             for (server, client), row in found.items():
                 value = grid[servers.index(server)][clients.index(client)]
-                text = cell(value) if value is not None else (status(row) or "not recorded").partition(":")[0]
+                text = cell(value) if value is not None else (status(row) or "unrecorded").partition(":")[0]
                 dark = value is not None and value > top / 2
                 axis.text(
                     clients.index(client),
@@ -1095,13 +1113,15 @@ def figure_pairs(plt, rows, output, machine_name) -> list[Path]:
             "event loop. Categories name the upstreams' program, from the upstreams log beside each row"
         )
 
-        series = series_of(group)
+        label = series_of(group)
 
-        def label(row: dict, series=series) -> str:
-            return f"{series(row)} → {upstream_of(row) or 'unlogged'} upstreams"
+        def name(key: tuple, label=label) -> str:
+            series, upstream = key
+            return f"{label(series)} → {upstream} upstreams" if upstream else label(series)
 
-        stacks = sorted({label(row) for row in group})
-        found = keyed(group, lambda row, label=label: (label(row), "fan-out"))
+        category = lambda row: (figure_series(row), upstream_of(row))
+        stacks = sorted({category(row) for row in group}, key=name)
+        found = keyed(group, lambda row, category=category: (category(row), "fan-out"))
         figure, axes = plt.subplots(1, 3, figsize=(22, 8))
         panels = (
             ("calls/s per server core", per_server_core),
@@ -1109,7 +1129,7 @@ def figure_pairs(plt, rows, output, machine_name) -> list[Path]:
             ("p99 latency, µs", lambda row: row["latency_us"]["p99"]),
         )
         for axis, (ylabel, value) in zip(axes, panels):
-            draw_bars(axis, chart, stacks, ["fan-out"], bar_cell(found, value), logarithmic=True)
+            draw_bars(axis, chart, stacks, ["fan-out"], bar_cell(found, value), logarithmic=True, name=name)
             axis.set_title(ylabel, loc="left")
             axis.grid(alpha=0.2, axis="y")
         figure.suptitle(f"{chart.title}\n{machine_title(group, machine_name)}", x=0.01, ha="left")
@@ -1316,11 +1336,11 @@ def main() -> None:
         parser.error("--figures draws into --output; name a directory")
     if args.output:
         # Runs differing only in timing are different measurements, so each timing draws apart.
-        timings = split(rows if args.figures else framework, timing)
-        for (time_limit, warmup), group in timings.items():
+        timings = split(rows if args.figures else framework, lambda row: (time_limit(row), warmup(row)))
+        for (limit, warm), group in timings.items():
             output = args.output
             if len(timings) > 1:
-                output /= f"time-limit-{time_limit or 'unknown'}-warmup-{warmup or 'unknown'}"
+                output /= f"time-limit-{limit or 'unrecorded'}-warmup-{warm or 'unrecorded'}"
             if args.figures:
                 plot_figures(group, args.figures, output, args.machine_name, args.ceiling)
             else:
