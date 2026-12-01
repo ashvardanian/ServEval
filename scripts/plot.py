@@ -154,6 +154,10 @@ COLUMNS = (
     ("Server Gbit/s out per card", lambda report: per_card(report, "transmitted"), "--:"),
     ("Allowances exceeded", exceeded_allowances, ":--"),
 )
+TIMING_SETTINGS = (
+    ("Time limit", lambda report: time_limit(report) or "unrecorded", ":--"),
+    ("Warmup", lambda report: warmup(report) or "unrecorded", ":--"),
+)
 # Settings a test's table names once above itself when every row shares them, and as columns when they differ.
 SETTINGS = (
     ("Server cores per network interface", lambda r: r["config"].get("server_cores_per_network_interface"), "--:"),
@@ -164,6 +168,7 @@ SETTINGS = (
     ("Phase", lambda report: report["config"]["phase"], ":--"),
     ("Body", lambda report: report["config"]["body_bytes"], "--:"),
     ("Server cards", lambda report: card_names(report), ":--"),
+    *TIMING_SETTINGS,
 )
 CLIENT_COLUMNS = (
     ("Framework", lambda report: report["config"]["framework"], ":--"),
@@ -588,6 +593,31 @@ def spell_bytes(count: int) -> str:
         if count >= size and count % size == 0:
             return f"{count // size:,} {unit}"
     return f"{count:,} B"
+
+
+def duration(report, *names):
+    """A duration a report records under one of `names`, in its config or an older schema's workload."""
+    sources = (report.get("config") or {}, report.get("workload") or {})
+    value = next((source[name] for source in sources for name in names if source.get(name)), None)
+    if isinstance(value, dict):
+        milliseconds = value["secs"] * 1000 + value["nanos"] // 1_000_000
+        seconds, remainder = divmod(milliseconds, 1000)
+        return f"{milliseconds}ms" if remainder else f"{seconds}s"
+    return value
+
+
+def time_limit(report):
+    """The run's time limit, or None when its report records none."""
+    return duration(report, "time_limit", "duration")
+
+
+def warmup(report):
+    """The run's warmup, or None when its report records none."""
+    return duration(report, "warmup")
+
+
+def timing(report: dict) -> tuple:
+    return time_limit(report), warmup(report)
 
 
 def split(rows: list[dict], key) -> dict:
@@ -1282,13 +1312,19 @@ def main() -> None:
     if args.json_output:
         args.json_output.parent.mkdir(parents=True, exist_ok=True)
         args.json_output.write_text(json.dumps(rows, indent=1))
-    if args.figures:
-        if not args.output:
-            parser.error("--figures draws into --output; name a directory")
-        plot_figures(rows, args.figures, args.output, args.machine_name, args.ceiling)
-        return
+    if args.figures and not args.output:
+        parser.error("--figures draws into --output; name a directory")
     if args.output:
-        plot(framework, args.output)
+        # Runs differing only in timing are different measurements, so each timing draws apart.
+        timings = split(rows if args.figures else framework, timing)
+        for (time_limit, warmup), group in timings.items():
+            output = args.output
+            if len(timings) > 1:
+                output /= f"time-limit-{time_limit or 'unknown'}-warmup-{warmup or 'unknown'}"
+            if args.figures:
+                plot_figures(group, args.figures, output, args.machine_name, args.ceiling)
+            else:
+                plot(group, output)
         return
     print_results(framework, args.machine_name)
     if records:
@@ -1299,7 +1335,7 @@ def main() -> None:
         print_table(sorted(limited, key=order), [("Test", test_of, ":--"), *COLUMNS], args.machine_name)
     if measured:
         print("\n## Client Cost\n")
-        print_table(sorted(measured, key=order), CLIENT_COLUMNS, args.machine_name, settings=())
+        print_table(sorted(measured, key=order), CLIENT_COLUMNS, args.machine_name, settings=TIMING_SETTINGS)
     if unsupported:
         print_unsupported(unsupported)
     if voided:

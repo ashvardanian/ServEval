@@ -13,7 +13,7 @@ import arguments
 import stats
 
 # The report layout's version, which `scripts/plot.py` checks.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 HEADER = (
     "| Machine | Framework | Test | Workload | Parsing | Security | Phase | Connections | Calls per connection "
     "| calls/s | calls/s per server core | p50, µs | p99, µs | Body GB/s | Server CPU, µs/call | Client CPU, µs/call "
@@ -341,6 +341,8 @@ class Report:
             "server_cores_per_network_interface": self.server_cores_per_network_interface,
             "seed": args.seed,
             "between_runs": args.between_runs,
+            "time_limit": arguments.spell_duration(args.time_limit),
+            "warmup": arguments.spell_duration(args.warmup),
         }
         # Only batched runs of a batching server have a batch size; the others leave the field out of their hash.
         if run.variant == "batched" and self.batch_size is not None:

@@ -326,8 +326,8 @@ pub struct ClientArgs {
     /// Measured time per configuration, like 10s or 500ms.
     #[arg(long, env = "SERVEVAL_TIME_LIMIT", default_value = "10s", value_parser = parse_duration_flag)]
     pub time_limit: Duration,
-    /// Unmeasured calls before each measured window.
-    #[arg(long, env = "SERVEVAL_WARMUP", default_value = "1s", value_parser = parse_duration_flag)]
+    /// Unmeasured calls before each measured window; 0s skips them.
+    #[arg(long, env = "SERVEVAL_WARMUP", default_value = "1s", value_parser = |text: &str| match text { "0s" => Ok(Duration::ZERO), _ => parse_duration_flag(text) })]
     pub warmup: Duration,
     /// Memory budget recorded in each report, refused above this process's cgroup limit, which is the default.
     #[arg(long, env = "SERVEVAL_MEMORY_LIMIT", value_parser = parse_size_flag)]
@@ -959,6 +959,18 @@ mod tests {
         assert_eq!(parse_size("64KB"), Some(65_536));
         assert_eq!(parse_duration("200ms"), Some(Duration::from_millis(200)));
         assert_eq!(parse_duration("2m"), None);
+        assert_eq!(spell_duration(Duration::ZERO), "0s");
+        #[derive(clap::Parser)]
+        struct Client {
+            #[command(flatten)]
+            args: ClientArgs,
+        }
+        let parse = |flag: &str, value: &str| {
+            <Client as clap::Parser>::try_parse_from(["client", flag, value]).map(|client| client.args)
+        };
+        assert_eq!(parse("--warmup", "0s").unwrap().warmup, Duration::ZERO);
+        assert!(parse("--warmup", "0ms").is_err());
+        assert!(parse("--time-limit", "0s").is_err());
         assert_eq!(
             parse_calls_in_flight("server-maximum"),
             Some(CallsInFlight::ServerMaximum)

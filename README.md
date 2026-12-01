@@ -264,7 +264,7 @@ Clients
   --time-limit <DURATION>               10s
       Measured time per configuration, like 10s or 500ms.
   --warmup <DURATION>                   1s
-      Unmeasured calls before each measured window.
+      Unmeasured calls before each measured window; 0s skips them.
   --memory-limit <SIZE>                 the cgroup's limit, else all RAM
       Memory budget recorded in each report, refused above this process's cgroup limit, which is the default.
   --between-runs <POLICY>               reconnect
@@ -309,7 +309,7 @@ The row below is the Rust UCall pair's plain tool calls over 256 connections fro
 
 ```json
 {
-  "schema_version": 3, "started_unix_seconds": 1795670850,
+  "schema_version": 4, "started_unix_seconds": 1795670850,
   "machine": { "cpu_model": "Neoverse-V2", "logical_cores": 192, "physical_cores": 192, "ram_bytes": 404875616256,
                "kernel": "7.0.0-1018-aws", "os": "Linux (Ubuntu 26.04)", "architecture": "aarch64",
                "kernel_limits": { "fs.nr_open": "4194304", "net.core.somaxconn": "65535",
@@ -323,7 +323,8 @@ The row below is the Rust UCall pair's plain tool calls over 256 connections fro
               "processes": 1, "interfaces": 2, "threads": 128, "connections": 256,
               "calls_in_flight_per_connection": 1, "calls_in_flight_per_connection_source": "flag", "in_flight": 256,
               "pipeline_depth": 1, "body_bytes": 0, "width": 8, "offered_calls_per_second": null,
-              "server_cores_per_network_interface": 4, "seed": 42, "between_runs": "reconnect" },
+              "server_cores_per_network_interface": 4, "seed": 42, "between_runs": "reconnect", "time_limit": "10s",
+              "warmup": "2s" },
   "unsupported": null, "tls_suite": null, "domains": null,
   "seconds": 10.0, "window_unix_ms": [1795670852464, 1795670862464],
   "calls": 9769884, "errors": 0,
@@ -358,7 +359,7 @@ The row below is the Rust UCall pair's plain tool calls over 256 connections fro
 }
 ```
 
-The layout is schema version 3, which `scripts/plot.py` checks; it still reads version 2 rows and their older names, like `server_cpu_us_per_call` and `server_kb_per_connection`.
+The layout is schema version 4, which `scripts/plot.py` checks; it still reads version 2 and 3 rows and their older names, like `server_cpu_us_per_call` and `server_kb_per_connection`.
 `machine.budget` is the client's affinity mask and memory limit.
 `server_cores` and `server_memory_limit` are the servers' affinity cores and smallest `memory.max`, summed over the targets, `server_cpu_list` the union of their cores, and `server_units` the systemd units measured, each once.
 `unsupported` names why a configuration could not run, null when it ran.
@@ -368,6 +369,7 @@ The layout is schema version 3, which `scripts/plot.py` checks; it still reads v
 `machine.kernel_limits` holds the sysctls that cap connection counts and socket memory, `null` where `/proc/sys` lacks one.
 `config.parsing` names the request shape, and is `body` for every workload but plain tool calls.
 `config.client` names the client program that measured the row, so a client driving another stack's server still names itself, and `config.framework` names the server from its `/health`.
+`config.time_limit` and `config.warmup` are the `--time-limit` and `--warmup` the row ran under, spelled as the flags take them, so runs that differ only in them write separate files.
 `config.batch_size` is the server's `--batch-size`, which `/health` reports as `batch_size`, null for a server that does not batch; it appears only in batched rows, so plain rows hash as they did before it was recorded.
 `window_unix_ms` is the measured window's first and last Unix millisecond, to line the row up with `scripts/record.sh` samples.
 `error_classes` splits `errors` into connect, refused, timeout, status and wrong reply, the last counting replies that differ from the expected bytes.

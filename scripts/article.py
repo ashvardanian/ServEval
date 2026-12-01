@@ -107,8 +107,12 @@ def command(report: dict, repository: Path) -> str:
         flags.append(f"--body-bytes {config['body_bytes']}")
     if config.get("offered_calls_per_second"):
         flags.append(f"--calls-per-second {config['offered_calls_per_second']}")
-    if report.get("seconds"):
-        flags.append(f"--time-limit {report['seconds']:g}s")
+    if config.get("time_limit"):
+        flags.append(f"--time-limit {config['time_limit']}")
+    elif report.get("seconds"):
+        flags.append(f"--time-limit {round(report['seconds'] * 1000)}ms")
+    if config.get("warmup"):
+        flags.append(f"--warmup {config['warmup']}")
     environment = []
     if config.get("server_cores_per_network_interface") is not None:
         environment.append(

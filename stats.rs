@@ -700,7 +700,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn late_slots_count_the_measured_calls_they_owed() {
+    async fn slots_measure_from_the_end_of_the_warmup() {
         let begin = Instant::now() - Duration::from_secs(1);
         let window = Window::new(
             begin,
@@ -712,5 +712,12 @@ mod tests {
         let mut slot = Slot::new(window, 1);
         assert!(slot.next().await.is_none());
         assert_eq!(slot.tally.unsent, 4, "calls due at 30, 50, 70 and 90ms");
+
+        let window = Window::new(Instant::now(), Duration::ZERO, Duration::from_secs(1), None, 1);
+        assert_eq!(window.measured_from, window.begin);
+        let mut slot = Slot::new(window, 0);
+        let (intended, _) = slot.next().await.unwrap();
+        slot.record(intended, Ok((0, 0)));
+        assert_eq!((slot.tally.calls, slot.tally.all_calls), (1, 1));
     }
 }

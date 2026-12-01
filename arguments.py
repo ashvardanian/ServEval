@@ -421,7 +421,13 @@ def client_parser(description: str) -> argparse.ArgumentParser:
     add_flag(
         parser, "--time-limit", "10s", type=parse_duration, help="Measured time per configuration, like 10s or 500ms."
     )
-    add_flag(parser, "--warmup", "1s", type=parse_duration, help="Unmeasured calls before each measured window.")
+    add_flag(
+        parser,
+        "--warmup",
+        "1s",
+        type=lambda text: 0.0 if text == "0s" else parse_duration(text),
+        help="Unmeasured calls before each measured window; 0s skips them.",
+    )
     add_flag(
         parser,
         "--memory-limit",

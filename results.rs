@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// The report layout's version, which `scripts/plot.py` checks.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 /// The sysctls that cap connection counts and socket memory, recorded with every report, as `launch.py` prints them.
 pub const KERNEL_LIMITS: [&str; 9] = [
     "fs.nr_open",
@@ -177,6 +177,8 @@ pub struct Config {
     pub server_cores_per_network_interface: Option<usize>,
     pub seed: u32,
     pub between_runs: String,
+    pub time_limit: String,
+    pub warmup: String,
     /// The server's `--batch-size` for a batched run; plain runs and servers that do not batch have none, and leave
     /// the field out of their hash.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -369,6 +371,8 @@ impl Report {
             server_cores_per_network_interface: self.server_cores_per_network_interface,
             seed: args.common.seed.0,
             between_runs: arguments::spell(&args.between_runs),
+            time_limit: arguments::spell_duration(args.time_limit),
+            warmup: arguments::spell_duration(args.warmup),
             batch_size: self.pair.batch_size.filter(|_| run.variant == Variant::Batched),
         }
     }
@@ -614,8 +618,10 @@ mod tests {
             server_cores_per_network_interface: Some(2),
             seed: 42,
             between_runs: "keep".into(),
+            time_limit: "10s".into(),
+            warmup: "1s".into(),
             batch_size: None,
         };
-        assert_eq!(config_hash(&config).unwrap(), "e77eb7cb6641786b");
+        assert_eq!(config_hash(&config).unwrap(), "90ddfda264aa1a70");
     }
 }
