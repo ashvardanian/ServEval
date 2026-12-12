@@ -13,7 +13,7 @@ rayserve = ["ray[serve]", "httpx"]
 httpx = ["httpx"]
 grpc = ["grpcio", "grpcio-tools"]
 # The UCall pair runs on free-threaded CPython: `uv run --python 3.14t --group ucall python ucall_server.py`.
-ucall = ["ucall @ git+https://github.com/unum-cloud/UCall@65fb9cc2c9275f43372d4889c2c2861a511e0055"]
+ucall = ["ucall @ git+https://github.com/unum-cloud/UCall@ca57cf69cb3980c2f28d4028b02a6558ae52a239"]
 dev = ["ruff"]
 
 [tool.ruff]

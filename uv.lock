@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -2389,7 +2389,7 @@ rayserve = [
     { name = "httpx" },
     { name = "ray", extras = ["serve"] },
 ]
-ucall = [{ name = "ucall", git = "https://github.com/unum-cloud/UCall?rev=65fb9cc2c9275f43372d4889c2c2861a511e0055" }]
+ucall = [{ name = "ucall", git = "https://github.com/unum-cloud/UCall?rev=ca57cf69cb3980c2f28d4028b02a6558ae52a239" }]
 
 [[package]]
 name = "setuptools"
@@ -2458,7 +2458,7 @@ wheels = [
 [[package]]
 name = "ucall"
 version = "1.0.0rc1"
-source = { git = "https://github.com/unum-cloud/UCall?rev=65fb9cc2c9275f43372d4889c2c2861a511e0055#65fb9cc2c9275f43372d4889c2c2861a511e0055" }
+source = { git = "https://github.com/unum-cloud/UCall?rev=ca57cf69cb3980c2f28d4028b02a6558ae52a239#ca57cf69cb3980c2f28d4028b02a6558ae52a239" }
 
 [[package]]
 name = "urllib3"

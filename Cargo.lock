@@ -727,7 +727,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "forkunion"
 version = "4.0.0-rc.1"
-source = "git+https://github.com/ashvardanian/ForkUnion?rev=59662d01e66ee40a87d8f5b28387a29d16c78ddd#59662d01e66ee40a87d8f5b28387a29d16c78ddd"
+source = "git+https://github.com/ashvardanian/ForkUnion?rev=cde00da6d51120dabc366f553c3b9a8dad7d1d17#cde00da6d51120dabc366f553c3b9a8dad7d1d17"
 dependencies = [
  "cmake",
 ]
@@ -1877,7 +1877,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 [[package]]
 name = "smashtable"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/ashvardanian/SmashTable?rev=e44798287a3aca9a263ba4fd7a98076d7a803f7f#e44798287a3aca9a263ba4fd7a98076d7a803f7f"
+source = "git+https://github.com/ashvardanian/SmashTable?rev=6e956bd68ed64a2cbf7f81e691f068d53b5bbb99#6e956bd68ed64a2cbf7f81e691f068d53b5bbb99"
 
 [[package]]
 name = "socket2"
@@ -1898,7 +1898,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 [[package]]
 name = "stringzilla"
 version = "6.0.0-rc.1"
-source = "git+https://github.com/ashvardanian/StringZilla?rev=135694cbbbb1b0fb06d807d7c1bf41596e98db82#135694cbbbb1b0fb06d807d7c1bf41596e98db82"
+source = "git+https://github.com/ashvardanian/StringZilla?rev=db06dd459a8b2ed30105b68e286cda7b0303366d#db06dd459a8b2ed30105b68e286cda7b0303366d"
 dependencies = [
  "cmake",
 ]
@@ -2232,6 +2232,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "ucall"
 version = "1.0.0-rc.1"
+source = "git+https://github.com/unum-cloud/UCall?rev=ca57cf69cb3980c2f28d4028b02a6558ae52a239#ca57cf69cb3980c2f28d4028b02a6558ae52a239"
 dependencies = [
  "cmake",
  "forkunion",
